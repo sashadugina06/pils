@@ -1,0 +1,645 @@
+:root {
+  --bg-main: #111318;
+  --bg-card: #181b22;
+  --bg-accent-dark: #10121a;
+  --border-subtle: #272a33;
+  --text-main: #f9fafb;
+  --text-muted: #9ca3af;
+  --blue: #2b61ff;
+  --orange: #ffa842;
+}
+
+/* общие базовые стили */
+
+.page-root {
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    sans-serif;
+}
+
+/* --- topbar --- */
+
+.topbar {
+  height: 56px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-accent-dark);
+}
+
+.topbar-logo {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.topbar-nav {
+  display: flex;
+  gap: 16px;
+}
+
+.topbar-link {
+  font-size: 14px;
+  text-transform: lowercase;
+  text-decoration: none;
+  color: var(--text-muted);
+}
+
+.topbar-link-active {
+  color: var(--blue);
+  border-bottom: 2px solid var(--blue);
+  padding-bottom: 2px;
+}
+
+.topbar-avatar span {
+  font-size: 20px;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-avatar-link {
+  color: var(--text-main);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.topbar-logout {
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  border-radius: 999px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.topbar-logout:hover {
+  border-color: var(--blue);
+}
+
+.auth-error {
+  color: #ff6b6b;
+  font-size: 13px;
+  margin-top: -6px;
+}
+
+
+/* --- WELCOME --- */
+
+.welcome-page {
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-card {
+  width: 720px;
+  height: 420px;
+  background-color: var(--bg-accent-dark);
+  border-radius: 8px;
+  padding: 40px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.welcome-main-title {
+  color: var(--orange);
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.welcome-subtitle {
+  font-size: 18px;
+  color: var(--text-main);
+  margin-bottom: 24px;
+}
+
+.welcome-logo-word {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--blue);
+  align-self: flex-end;
+}
+
+.welcome-actions {
+  display: flex;
+  gap: 12px;
+}
+
+/* --- buttons --- */
+
+.btn {
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 14px;
+  border: none;
+  cursor: pointer;
+  text-transform: lowercase;
+}
+
+.btn-primary {
+  background-color: var(--orange);
+  color: #111827;
+}
+
+.btn-primary:hover {
+  background-color: #ffb55a;
+}
+
+.btn-secondary {
+  background-color: var(--blue);
+  color: #f9fafb;
+}
+
+.btn-secondary:hover {
+  background-color: #3b82ff;
+}
+
+/* --- AUTH PAGES --- */
+
+.auth-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.auth-card {
+  width: 480px;
+  max-width: 90vw;
+  background-color: var(--bg-accent-dark);
+  border-radius: 8px;
+  padding: 32px 28px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+
+.auth-title {
+  text-align: center;
+  margin-bottom: 24px;
+  font-size: 22px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-field label {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.auth-field input {
+  background-color: transparent;
+  border-radius: 999px;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  outline: none;
+}
+
+.auth-field input:focus {
+  border-color: var(--blue);
+}
+
+.auth-submit {
+  margin-top: 8px;
+  width: 100%;
+}
+
+.auth-alt-link {
+  margin-top: 18px;
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.auth-alt-link a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+/* --- APP SHELL MAIN --- */
+
+.app-main-shell {
+  flex: 1;
+  padding: 20px 24px;
+}
+
+/* --- CALENDAR --- */
+
+.calendar-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.calendar-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.icon-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--orange);
+  color: #111827;
+  cursor: pointer;
+}
+
+.icon-user {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+}
+
+.calendar-month-control {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.month-arrow {
+  background: none;
+  border: none;
+  color: var(--blue);
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.month-label {
+  letter-spacing: 1px;
+}
+
+.calendar-main {
+  display: grid;
+  gap: 16px;
+}
+
+.calendar-main--with-sidebar {
+  grid-template-columns: 2.3fr 1.2fr;
+}
+
+.calendar-main--single {
+  grid-template-columns: 1fr;
+}
+
+
+
+.calendar-grid {
+  background-color: var(--bg-accent-dark);
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  grid-auto-rows: 80px;
+}
+
+.calendar-cell {
+  border-right: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 6px;
+  position: relative;
+  font-size: 12px;
+}
+
+.calendar-cell:nth-child(7n) {
+  border-right: none;
+}
+
+.calendar-day-number {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.calendar-event {
+  margin-top: 22px;
+  padding: 3px 4px;
+  border-radius: 8px;
+  background-color: var(--blue);
+  font-size: 10px;
+  color: #f9fafb;
+}
+
+.calendar-event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendar-event-del {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  opacity: 0.8;
+}
+
+.calendar-event-del:hover {
+  opacity: 1;
+}
+
+.calendar-event-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* кликабельное событие */
+.calendar-event-btn {
+  width: 100%;
+  text-align: left;
+  border: none;
+  cursor: pointer;
+}
+
+/* чтобы текст не вылезал */
+.calendar-event-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+/* Модальное окно */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 9999;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 420px;
+  background: #151515;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 16px;
+  padding: 14px;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.modal-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.modal-close {
+  background: transparent;
+  border: none;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+.modal-close:hover {
+  opacity: 1;
+}
+
+.modal-body {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.modal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-label {
+  opacity: 0.75;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+
+
+/* --- SIDEBAR ADD MED --- */
+
+.calendar-sidebar {
+  background-color: var(--bg-accent-dark);
+  border-radius: 18px;
+  border: 1px solid var(--border-subtle);
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sidebar-title {
+  font-size: 14px;
+  letter-spacing: 1px;
+}
+
+.sidebar-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidebar-field label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sidebar-field input {
+  background-color: transparent;
+  border-radius: 999px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.sidebar-row {
+  display: flex;
+  gap: 8px;
+}
+
+.sidebar-submit {
+  margin-top: 8px;
+  align-self: center;
+  padding-inline: 28px;
+}
+
+/* --- PROFILE --- */
+
+.profile-page {
+  height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.profile-avatar-circle {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background-color: var(--bg-accent-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
+  border: 1px solid var(--border-subtle);
+}
+
+.profile-login {
+  font-size: 16px;
+}
+
+.profile-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* --- FAMILY --- */
+
+.family-page {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  height: calc(100vh - 80px);
+}
+
+.family-sidebar {
+  background-color: var(--bg-accent-dark);
+  border-right: 1px solid var(--border-subtle);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.family-tab {
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 8px 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.family-tab.active {
+  color: var(--blue);
+  border-left: 2px solid var(--blue);
+  padding-left: 6px;
+}
+
+.family-content {
+  padding: 20px 24px;
+}
+
+.family-search input {
+  width: 100%;
+  max-width: 420px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background-color: transparent;
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.family-list {
+  list-style: none;
+  margin-top: 18px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.family-item {
+  display: flex;
+  justify-content: space-between;
+  background-color: var(--bg-accent-dark);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+}
+
+.family-login {
+  color: var(--text-main);
+}
+
+.family-role {
+  color: var(--text-muted);
+}
+
+/* --- NOT FOUND --- */
+
+.not-found-page {
+  min-height: 100vh;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
