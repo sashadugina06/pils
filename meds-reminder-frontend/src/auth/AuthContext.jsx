@@ -3,20 +3,26 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 const AuthContext = createContext(null)
 
 const STORAGE_KEY = 'pils_auth'
+const USER_EMAIL_KEY = 'pils_user_email'
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(null)
-  const [user, setUser] = useState(null) // например { username: '...' }
+  const [user, setUser] = useState(null) // например { username: '...', email: '...' }
   const [isLoading, setIsLoading] = useState(true)
 
   // При запуске приложения читаем localStorage (восстановление сессии)
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
+      const emailRaw = localStorage.getItem(USER_EMAIL_KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
+        const email = emailRaw ? JSON.parse(emailRaw) : null
         setToken(parsed.token || null)
-        setUser(parsed.user || null)
+        setUser({
+          ...parsed.user,
+          email: email || parsed.user?.email || null
+        })
       }
     } catch (e) {
       console.warn('Failed to read auth from localStorage', e)
@@ -73,6 +79,10 @@ export function AuthProvider({ children }) {
     setUser(null)
   }
 
+  const updateUser = (newUserData) => {
+    setUser(prev => ({ ...prev, ...newUserData }))
+  }
+
   const value = useMemo(
     () => ({
       token,
@@ -82,6 +92,7 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
+      setUser: updateUser,
     }),
     [token, user, isAuthenticated, isLoading]
   )

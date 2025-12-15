@@ -7,9 +7,11 @@ import {
   NavLink,
   useNavigate,
 } from 'react-router-dom'
+import { FaCheck, FaTimes, FaEdit } from 'react-icons/fa'
 import './App.css'
 import { useAuth } from './auth/AuthContext'
 import { ProtectedRoute } from './auth/ProtectedRoute'
+import { apiService } from './services/api'
 
 /** ---- utils ---- **/
 function pad2(n) {
@@ -44,7 +46,11 @@ function loadEventsFromStorage() {
     const raw = localStorage.getItem(EVENTS_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    // Добавляем поле status если его нет
+    return Array.isArray(parsed) ? parsed.map(event => ({
+      ...event,
+      status: event.status || 'pending' // pending, taken, missed
+    })) : []
   } catch {
     return []
   }
@@ -87,21 +93,18 @@ function WelcomeScreen() {
 function AuthLayout({ children }) {
   return (
     <div className="page-root">
-      <header className="topbar">
-        <Link to="/" className="topbar-logo">
-          PILS
-        </Link>
-      </header>
       <main className="auth-main">{children}</main>
     </div>
   )
 }
 
 function AppLayout({ children }) {
+  const navigate = useNavigate()
+  
   return (
     <div className="page-root">
       <header className="topbar">
-        <Link to="/" className="topbar-logo">
+        <Link to="/calendar" className="topbar-logo">
           PILS
         </Link>
 
@@ -123,12 +126,12 @@ function AppLayout({ children }) {
             профиль
           </NavLink>
           <NavLink
-            to="/family"
+            to="/settings"
             className={({ isActive }) =>
               isActive ? 'topbar-link topbar-link-active' : 'topbar-link'
             }
           >
-            семья
+            настройки
           </NavLink>
         </nav>
 
@@ -298,117 +301,381 @@ function RegisterPage() {
   )
 }
 
-/** ---- MODAL ---- **/
-function EventModal({ eventItem, onClose, onDelete }) {
+/** ---- MODAL (ОБНОВЛЕННЫЙ С РЕДАКТИРОВАНИЕМ) ---- **/
+function EventModal({ eventItem, onClose, onDelete, onUpdateStatus, onEdit }) {
+  const [isEditing, setIsEditing] = useState(false)
+  const [editForm, setEditForm] = useState({
+    name: '',
+    time: '',
+    type: '',
+    dosage: '',
+    intake: '',
+    reminder: '',
+    recurrence: '',
+    dateStart: '',
+    dateEnd: ''
+  })
+
+  useEffect(() => {
+    if (eventItem) {
+      setEditForm({
+        name: eventItem.name || '',
+        time: eventItem.time || '',
+        type: eventItem.meta?.type || '',
+        dosage: eventItem.meta?.dosage || '',
+        intake: eventItem.meta?.intake || '',
+        reminder: eventItem.meta?.reminder || '',
+        recurrence: eventItem.meta?.recurrence || 'once',
+        dateStart: eventItem.date || eventItem.meta?.dateStart || '',
+        dateEnd: eventItem.meta?.dateEnd || ''
+      })
+    }
+  }, [eventItem])
+
   if (!eventItem) return null
 
-  const { name, time, date, meta } = eventItem
+  const { name, time, date, meta, status } = eventItem
 
   const stop = (e) => e.stopPropagation()
 
+  const handleEditSubmit = () => {
+    // Если изменилась дата начала или окончания, нужно пересоздать события
+    const updatedEvent = {
+      ...eventItem,
+      name: editForm.name,
+      time: editForm.time,
+      date: editForm.dateStart || eventItem.date, // Обновляем дату события
+      meta: {
+        ...eventItem.meta,
+        type: editForm.type,
+        dosage: editForm.dosage,
+        intake: editForm.intake,
+        reminder: editForm.reminder,
+        recurrence: editForm.recurrence,
+        dateStart: editForm.dateStart,
+        dateEnd: editForm.dateEnd
+      }
+    }
+    onEdit(updatedEvent)
+    setIsEditing(false)
+  }
+
+  const reminderOptions = [
+    { value: '', label: 'Выберите время напоминания' },
+    { value: 'За 15 минут', label: 'За 15 минут до приёма' },
+    { value: 'За 30 минут', label: 'За 30 минут до приёма' },
+    { value: 'За 1 час', label: 'За 1 час до приёма' },
+    { value: 'За 2 часа', label: 'За 2 часа до приёма' },
+    { value: 'В момент события', label: 'В момент события' },
+    { value: 'Не напоминать', label: 'Не напоминать' }
+  ]
+
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-card" onClick={stop}>
+      <div className="modal-card" onClick={stop} style={{ maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}>
         <div className="modal-header">
-          <div className="modal-title">Напоминание</div>
+          <div className="modal-title">
+            Напоминание
+            <button 
+              className="modal-edit-btn" 
+              onClick={() => setIsEditing(!isEditing)}
+              title="Редактировать"
+            >
+              <FaEdit />
+            </button>
+          </div>
           <button className="modal-close" onClick={onClose} type="button">
             ×
           </button>
         </div>
 
-        <div className="modal-body">
-          <div className="modal-row">
-            <span className="modal-label">Лекарство:</span>
-            <span className="modal-value">{name}</span>
-          </div>
-          <div className="modal-row">
-            <span className="modal-label">Дата:</span>
-            <span className="modal-value">{date}</span>
-          </div>
-          <div className="modal-row">
-            <span className="modal-label">Время:</span>
-            <span className="modal-value">{time}</span>
-          </div>
+        {!isEditing ? (
+          <div className="modal-body">
+            <div className="modal-row">
+              <span className="modal-label">Статус:</span>
+              <span className="modal-value">
+                {status === 'taken' ? '✅ Принято' : 
+                 status === 'missed' ? '❌ Пропущено' : '⏳ Ожидает'}
+              </span>
+            </div>
+            <div className="modal-row">
+              <span className="modal-label">Лекарство:</span>
+              <span className="modal-value">{name}</span>
+            </div>
+            <div className="modal-row">
+              <span className="modal-label">Дата:</span>
+              <span className="modal-value">{date}</span>
+            </div>
+            <div className="modal-row">
+              <span className="modal-label">Время:</span>
+              <span className="modal-value">{time}</span>
+            </div>
 
-          {meta?.type && (
-            <div className="modal-row">
-              <span className="modal-label">Вид:</span>
-              <span className="modal-value">{meta.type}</span>
-            </div>
-          )}
-          {meta?.dosage && (
-            <div className="modal-row">
-              <span className="modal-label">Дозировка:</span>
-              <span className="modal-value">{meta.dosage}</span>
-            </div>
-          )}
-          {meta?.intake && (
-            <div className="modal-row">
-              <span className="modal-label">Приём:</span>
-              <span className="modal-value">{meta.intake}</span>
-            </div>
-          )}
-          {meta?.reminder && (
-            <div className="modal-row">
-              <span className="modal-label">Напоминание:</span>
-              <span className="modal-value">{meta.reminder}</span>
-            </div>
-          )}
+            {meta?.type && (
+              <div className="modal-row">
+                <span className="modal-label">Вид:</span>
+                <span className="modal-value">{meta.type}</span>
+              </div>
+            )}
+            {meta?.dosage && (
+              <div className="modal-row">
+                <span className="modal-label">Дозировка:</span>
+                <span className="modal-value">{meta.dosage}</span>
+              </div>
+            )}
+            {meta?.intake && (
+              <div className="modal-row">
+                <span className="modal-label">Приём:</span>
+                <span className="modal-value">{meta.intake}</span>
+              </div>
+            )}
+            {meta?.reminder && (
+              <div className="modal-row">
+                <span className="modal-label">Напоминание:</span>
+                <span className="modal-value">{meta.reminder}</span>
+              </div>
+            )}
 
-          <div className="modal-row">
-            <span className="modal-label">Повтор:</span>
-            <span className="modal-value">
-              {meta?.recurrence === 'daily'
-                ? 'Каждый день'
-                : meta?.recurrence === 'every_other_day'
-                  ? 'Через день'
-                  : 'Один раз'}
-            </span>
+            <div className="modal-row">
+              <span className="modal-label">Повтор:</span>
+              <span className="modal-value">
+                {meta?.recurrence === 'daily'
+                  ? 'Каждый день'
+                  : meta?.recurrence === 'every_other_day'
+                    ? 'Через день'
+                    : 'Один раз'}
+              </span>
+            </div>
+
+            {meta?.dateStart && (
+              <div className="modal-row">
+                <span className="modal-label">Начало курса:</span>
+                <span className="modal-value">{meta.dateStart}</span>
+              </div>
+            )}
+            {meta?.dateEnd && (
+              <div className="modal-row">
+                <span className="modal-label">Окончание курса:</span>
+                <span className="modal-value">{meta.dateEnd}</span>
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                <button 
+                  className={`status-btn ${status === 'taken' ? 'taken' : ''}`}
+                  onClick={() => onUpdateStatus(eventItem.id, 'taken')}
+                >
+                  <FaCheck /> Принято
+                </button>
+                <button 
+                  className={`status-btn ${status === 'missed' ? 'missed' : ''}`}
+                  onClick={() => onUpdateStatus(eventItem.id, 'missed')}
+                >
+                  <FaTimes /> Пропущено
+                </button>
+                <button 
+                  className="status-btn"
+                  onClick={() => onUpdateStatus(eventItem.id, 'pending')}
+                >
+                  Сбросить
+                </button>
+              </div>
+              
+              <div style={{ display: 'flex', gap: '10px', justifyContent: 'space-between', width: '100%' }}>
+                <button className="btn btn-secondary" onClick={onClose} type="button">
+                  Закрыть
+                </button>
+                <button className="btn btn-primary" onClick={onDelete} type="button">
+                  Удалить
+                </button>
+              </div>
+            </div>
           </div>
-
-          {meta?.dateStart && (
-            <div className="modal-row">
-              <span className="modal-label">Начало курса:</span>
-              <span className="modal-value">{meta.dateStart}</span>
+        ) : (
+          <div className="modal-body">
+            <div className="edit-form-field">
+              <label>Название лекарства</label>
+              <input
+                type="text"
+                value={editForm.name}
+                onChange={(e) => setEditForm({...editForm, name: e.target.value})}
+              />
             </div>
-          )}
-          {meta?.dateEnd && (
-            <div className="modal-row">
-              <span className="modal-label">Окончание курса:</span>
-              <span className="modal-value">{meta.dateEnd}</span>
-            </div>
-          )}
-        </div>
 
-        <div className="modal-actions">
-          <button className="btn btn-secondary" onClick={onClose} type="button">
-            Закрыть
-          </button>
-          <button className="btn btn-primary" onClick={onDelete} type="button">
-            Удалить
-          </button>
-        </div>
+            <div className="edit-form-field">
+              <label>Дата приёма</label>
+              <input
+                type="date"
+                value={editForm.dateStart}
+                onChange={(e) => setEditForm({...editForm, dateStart: e.target.value})}
+              />
+            </div>
+
+            <div className="edit-form-field">
+              <label>Время приёма</label>
+              <input
+                type="time"
+                value={editForm.time}
+                onChange={(e) => setEditForm({...editForm, time: e.target.value})}
+              />
+            </div>
+
+            <div className="edit-form-field">
+              <label>Вид лекарства</label>
+              <input
+                type="text"
+                value={editForm.type}
+                onChange={(e) => setEditForm({...editForm, type: e.target.value})}
+                placeholder="таблетка / укол / жидкость"
+              />
+            </div>
+
+            <div className="edit-form-field">
+              <label>Дозировка</label>
+              <input
+                type="text"
+                value={editForm.dosage}
+                onChange={(e) => setEditForm({...editForm, dosage: e.target.value})}
+                placeholder="50 мг"
+              />
+            </div>
+
+            <div className="edit-form-field">
+              <label>Приём</label>
+              <input
+                type="text"
+                value={editForm.intake}
+                onChange={(e) => setEditForm({...editForm, intake: e.target.value})}
+                placeholder="До еды / После еды"
+              />
+            </div>
+
+            <div className="edit-form-field">
+              <label>Напоминание</label>
+              <select
+                value={editForm.reminder}
+                onChange={(e) => setEditForm({...editForm, reminder: e.target.value})}
+              >
+                {reminderOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="edit-form-field">
+              <label>Повтор</label>
+              <select
+                value={editForm.recurrence}
+                onChange={(e) => setEditForm({...editForm, recurrence: e.target.value})}
+              >
+                <option value="once">Один раз</option>
+                <option value="daily">Каждый день</option>
+                <option value="every_other_day">Через день</option>
+              </select>
+            </div>
+
+            {editForm.recurrence !== 'once' && (
+              <div className="edit-form-field">
+                <label>Дата окончания курса</label>
+                <input
+                  type="date"
+                  value={editForm.dateEnd}
+                  onChange={(e) => setEditForm({...editForm, dateEnd: e.target.value})}
+                />
+              </div>
+            )}
+
+            <div className="edit-form-actions">
+              <button className="btn btn-secondary" onClick={() => setIsEditing(false)} type="button">
+                Отмена
+              </button>
+              <button className="btn btn-primary" onClick={handleEditSubmit} type="button">
+                Сохранить
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
 }
 
-/** ---- КАЛЕНДАРЬ ---- **/
+/** ---- КАЛЕНДАРЬ (ОБНОВЛЕННЫЙ) ---- **/
 function CalendarPage() {
+  const { user } = useAuth()
   const [currentDate, setCurrentDate] = useState(() => startOfMonth(new Date()))
   const [isFormOpen, setIsFormOpen] = useState(false)
 
   // состояние: события + сохранение
   const [events, setEvents] = useState(() => loadEventsFromStorage())
+  const [isLoading, setIsLoading] = useState(false)
+  const [useBackend, setUseBackend] = useState(false) // Флаг для переключения между localStorage и API
 
+  // Загрузка данных с бекенда при монтировании
   useEffect(() => {
-    saveEventsToStorage(events)
-  }, [events])
+    const loadFromBackend = async () => {
+      try {
+        setIsLoading(true)
+        const backendEvents = await apiService.getReminders()
+        if (backendEvents && backendEvents.length > 0) {
+          // Конвертируем формат бекенда в формат фронтенда
+          const convertedEvents = backendEvents.map(reminder => ({
+            id: String(reminder.id),
+            seriesId: reminder.id,
+            date: reminder.date,
+            name: reminder.name,
+            time: reminder.time,
+            status: reminder.status || 'pending',
+            meta: {
+              type: reminder.type,
+              dosage: reminder.dosage,
+              intake: reminder.intake,
+              reminder: reminder.reminder,
+              recurrence: reminder.daysPattern || 'once',
+              dateStart: reminder.date,
+              dateEnd: reminder.dateEnd,
+            },
+          }))
+          setEvents(convertedEvents)
+          setUseBackend(true)
+        }
+      } catch (error) {
+        console.error('Ошибка загрузки с бекенда:', error)
+        // Если ошибка, используем localStorage
+        setUseBackend(false)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+    
+    loadFromBackend()
+  }, [])
+
+  // Сохранение в localStorage (для совместимости)
+  useEffect(() => {
+    if (!useBackend) {
+      saveEventsToStorage(events)
+    }
+  }, [events, useBackend])
 
   // модалка
   const [selectedEvent, setSelectedEvent] = useState(null)
 
   const todayYmd = toYmd(new Date())
+
+  // Опции для напоминаний
+  const reminderOptions = [
+    { value: '', label: 'Выберите время напоминания' },
+    { value: 'За 15 минут', label: 'За 15 минут до приёма' },
+    { value: 'За 30 минут', label: 'За 30 минут до приёма' },
+    { value: 'За 1 час', label: 'За 1 час до приёма' },
+    { value: 'За 2 часа', label: 'За 2 часа до приёма' },
+    { value: 'В момент события', label: 'В момент события' },
+    { value: 'Не напоминать', label: 'Не напоминать' }
+  ]
 
   const [formData, setFormData] = useState({
     name: '',
@@ -419,7 +686,7 @@ function CalendarPage() {
     dosage: '',
     intake: '',
     reminder: '',
-    recurrence: 'once', // once | daily | every_other_day
+    recurrence: 'once',
   })
 
   const monthNames = [
@@ -483,7 +750,7 @@ function CalendarPage() {
     return res
   }
 
-  const handleAddReminder = (event) => {
+  const handleAddReminder = async (event) => {
     event.preventDefault()
 
     if (!formData.name || !formData.dateStart) {
@@ -516,6 +783,7 @@ function CalendarPage() {
       date: toYmd(d),
       name: formData.name,
       time: formData.time || '08:30',
+      status: 'pending',
       meta: {
         type: formData.type || null,
         dosage: formData.dosage || null,
@@ -529,6 +797,33 @@ function CalendarPage() {
 
     setEvents((prev) => [...prev, ...newEvents])
 
+    // Сохранение на бекенд
+    if (useBackend) {
+      try {
+        // Получаем email пользователя
+        const userEmail = user?.email || null
+        
+        // Создаём каждое событие на бекенде
+        for (const eventItem of newEvents) {
+          await apiService.createReminder({
+            name: eventItem.name,
+            date: eventItem.date,
+            time: eventItem.time,
+            type: eventItem.meta.type,
+            dosage: eventItem.meta.dosage,
+            intake: eventItem.meta.intake,
+            reminder: eventItem.meta.reminder,
+            daysPattern: eventItem.meta.recurrence,
+            dateEnd: eventItem.meta.dateEnd,
+            userEmail: userEmail, // Отправляем email пользователя для автоматических уведомлений
+          })
+        }
+      } catch (error) {
+        console.error('Ошибка сохранения на бекенд:', error)
+        alert('Ошибка при сохранении на сервер')
+      }
+    }
+
     setFormData((prev) => ({
       ...prev,
       name: '',
@@ -538,8 +833,65 @@ function CalendarPage() {
     }))
   }
 
-  const deleteEventById = (eventId) => {
+  const deleteEventById = async (eventId) => {
     setEvents((prev) => prev.filter((e) => e.id !== eventId))
+    
+    // Удаление на бекенде
+    if (useBackend) {
+      try {
+        const numericId = Number(eventId.split('-')[0]) || Number(eventId)
+        await apiService.deleteReminder(numericId)
+      } catch (error) {
+        console.error('Ошибка удаления на бекенде:', error)
+      }
+    }
+  }
+
+  const updateEventStatus = async (eventId, newStatus) => {
+    setEvents(prev => prev.map(event => 
+      event.id === eventId ? { ...event, status: newStatus } : event
+    ))
+    // Обновляем выбранное событие в модалке сразу
+    if (selectedEvent && selectedEvent.id === eventId) {
+      setSelectedEvent(prev => ({ ...prev, status: newStatus }))
+    }
+    
+    // Обновление на бекенде
+    if (useBackend) {
+      try {
+        const numericId = Number(eventId.split('-')[0]) || Number(eventId)
+        await apiService.updateReminderStatus(numericId, newStatus)
+      } catch (error) {
+        console.error('Ошибка обновления статуса на бекенде:', error)
+      }
+    }
+  }
+
+  const updateEvent = async (updatedEvent) => {
+    setEvents(prev => prev.map(event => 
+      event.id === updatedEvent.id ? updatedEvent : event
+    ))
+    
+    // Обновление на бекенде
+    if (useBackend) {
+      try {
+        const numericId = Number(updatedEvent.id.split('-')[0]) || Number(updatedEvent.id)
+        await apiService.updateReminder(numericId, {
+          name: updatedEvent.name,
+          date: updatedEvent.date,
+          time: updatedEvent.time,
+          type: updatedEvent.meta?.type,
+          dosage: updatedEvent.meta?.dosage,
+          intake: updatedEvent.meta?.intake,
+          reminder: updatedEvent.meta?.reminder,
+          daysPattern: updatedEvent.meta?.recurrence,
+          dateEnd: updatedEvent.meta?.dateEnd,
+        })
+      } catch (error) {
+        console.error('Ошибка обновления на бекенде:', error)
+        alert('Ошибка при обновлении на сервере')
+      }
+    }
   }
 
   const eventsByDay = (day) => {
@@ -558,12 +910,22 @@ function CalendarPage() {
     closeModal()
   }
 
+  const handleUpdateStatus = (eventId, status) => {
+    updateEventStatus(eventId, status)
+  }
+
+  const handleEditEvent = (updatedEvent) => {
+    updateEvent(updatedEvent)
+  }
+
   return (
     <AppLayout>
       <EventModal
         eventItem={selectedEvent}
         onClose={closeModal}
         onDelete={handleDeleteFromModal}
+        onUpdateStatus={handleUpdateStatus}
+        onEdit={handleEditEvent}
       />
 
       <div className="calendar-layout">
@@ -595,19 +957,33 @@ function CalendarPage() {
               <div key={day} className="calendar-cell">
                 <div className="calendar-day-number">{day}</div>
 
-                {eventsByDay(day).map((ev) => (
-                  <button
-                    key={ev.id}
-                    className="calendar-event calendar-event-btn"
-                    type="button"
-                    onClick={() => openModal(ev)}
-                    title="Открыть детали"
-                  >
-                    <span className="calendar-event-text">
-                      {ev.name} · {ev.time}
-                    </span>
-                  </button>
-                ))}
+                <div className="calendar-events-container">
+                  {eventsByDay(day).map((ev) => (
+                    <button
+                      key={ev.id}
+                      className="calendar-event calendar-event-btn"
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        openModal(ev)
+                      }}
+                      title="Открыть детали"
+                      style={{
+                        backgroundColor: 
+                          ev.status === 'taken' ? '#10b981' :
+                          ev.status === 'missed' ? '#ef4444' : 
+                          '#2b61ff',
+                        marginBottom: '4px',
+                        width: '100%',
+                        display: 'block'
+                      }}
+                    >
+                      <span className="calendar-event-text">
+                        {ev.name} · {ev.time}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
@@ -699,12 +1075,16 @@ function CalendarPage() {
 
                 <div className="sidebar-field">
                   <label>Напоминание</label>
-                  <input
-                    type="text"
-                    placeholder="За 15 минут / В момент события"
+                  <select
                     value={formData.reminder}
                     onChange={handleFormChange('reminder')}
-                  />
+                  >
+                    {reminderOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <button
@@ -725,6 +1105,8 @@ function CalendarPage() {
 /** ---- ПРОФИЛЬ И СЕМЬЯ ---- **/
 function ProfilePage() {
   const { user } = useAuth()
+  const navigate = useNavigate()
+  
   return (
     <AppLayout>
       <div className="profile-page">
@@ -733,31 +1115,482 @@ function ProfilePage() {
           {user?.username ? user.username : 'Логин'}
         </div>
         <div className="profile-buttons">
-          <button className="btn btn-secondary">Настройки</button>
-          <button className="btn btn-secondary">Список лекарств</button>
-          <button className="btn btn-secondary">Семья</button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/settings')}
+          >
+            Настройки
+          </button>
+          <button 
+            className="btn btn-secondary"
+            onClick={() => navigate('/medications')}
+          >
+            Список лекарств
+          </button>
         </div>
       </div>
     </AppLayout>
   )
 }
 
-function FamilyPage() {
+function SettingsPage() {
+  const { user, setUser } = useAuth()
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [userEmail, setUserEmail] = useState(user?.email || '')
+  const [username, setUsername] = useState(user?.username || '')
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const handleChangePassword = async (event) => {
+    event.preventDefault()
+    setError('')
+    setSuccess('')
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      setError('Заполните все поля')
+      return
+    }
+
+    if (newPassword.length < 4) {
+      setError('Новый пароль должен быть минимум 4 символа')
+      return
+    }
+
+    if (newPassword !== confirmPassword) {
+      setError('Новые пароли не совпадают')
+      return
+    }
+
+    // Здесь будет запрос к бэкенду, пока просто имитация
+    try {
+      // await changePassword({ currentPassword, newPassword })
+      setSuccess('Пароль успешно изменён')
+      setCurrentPassword('')
+      setNewPassword('')
+      setConfirmPassword('')
+    } catch (e) {
+      setError(e?.message || 'Ошибка при изменении пароля')
+    }
+  }
+
+  const handleSaveEmail = () => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (userEmail && !emailRegex.test(userEmail)) {
+      setError('Некорректный формат email')
+      return
+    }
+    
+    // Сохраняем email в контексте пользователя
+    if (setUser) {
+      setUser({ ...user, email: userEmail })
+    }
+    
+    // Сохраняем в localStorage
+    const USER_EMAIL_KEY = 'pils_user_email'
+    if (userEmail) {
+      localStorage.setItem(USER_EMAIL_KEY, JSON.stringify(userEmail))
+    } else {
+      localStorage.removeItem(USER_EMAIL_KEY)
+    }
+    
+    setSuccess('Email сохранён. Уведомления будут отправляться на этот адрес.')
+    setTimeout(() => setSuccess(''), 3000)
+  }
+
+  const handleSaveUsername = () => {
+    if (!username || username.trim().length < 3) {
+      setError('Логин должен быть минимум 3 символа')
+      return
+    }
+    
+    // Сохраняем логин в контексте пользователя
+    if (setUser) {
+      setUser({ ...user, username: username.trim() })
+    }
+    
+    // Обновляем в localStorage
+    const STORAGE_KEY = 'pils_auth'
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw)
+        parsed.user = { ...parsed.user, username: username.trim() }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
+      }
+    } catch (e) {
+      console.warn('Failed to update username in localStorage', e)
+    }
+    
+    setSuccess('Логин успешно изменён')
+    setTimeout(() => setSuccess(''), 3000)
+  }
+
   return (
     <AppLayout>
-      <div className="family-page">
-        <aside className="family-sidebar">
-          <button className="family-tab active">настройки</button>
-          <button className="family-tab">список лекарств</button>
-          <button className="family-tab">семья</button>
-        </aside>
-
-        <section className="family-content">
-          <h2>Семья</h2>
-          <div className="family-search">
-            <input type="text" placeholder="Поиск по логину" />
+      <div className="settings-page">
+        <h2 className="settings-title">Настройки</h2>
+        
+        <div className="settings-section">
+          <h3 className="settings-section-title">Изменить логин</h3>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Введите новый логин"
+              style={{
+                flex: 1,
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-subtle)',
+                backgroundColor: 'transparent',
+                color: 'var(--text-main)',
+                fontSize: '14px'
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveUsername}
+            >
+              Сохранить
+            </button>
           </div>
-        </section>
+          {username && (
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Текущий логин: <strong>{username}</strong>
+            </p>
+          )}
+        </div>
+        
+        <div className="settings-section">
+          <h3 className="settings-section-title">Email для уведомлений</h3>
+          <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px' }}>
+            Укажите ваш email адрес для получения автоматических напоминаний о приёме лекарств
+          </p>
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <input
+              type="email"
+              value={userEmail}
+              onChange={(e) => setUserEmail(e.target.value)}
+              placeholder="your-email@example.com"
+              style={{
+                flex: 1,
+                padding: '8px 12px',
+                borderRadius: '6px',
+                border: '1px solid var(--border-subtle)',
+                backgroundColor: 'transparent',
+                color: 'var(--text-main)',
+                fontSize: '14px'
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleSaveEmail}
+            >
+              Сохранить
+            </button>
+          </div>
+          {userEmail && (
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Текущий email: <strong>{userEmail}</strong>
+            </p>
+          )}
+        </div>
+        
+        <div className="settings-section">
+          <h3 className="settings-section-title">Изменить пароль</h3>
+          
+          <form className="settings-form" onSubmit={handleChangePassword}>
+            <div className="auth-field">
+              <label htmlFor="current-password">Текущий пароль</label>
+              <input
+                id="current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="new-password">Новый пароль</label>
+              <input
+                id="new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+
+            <div className="auth-field">
+              <label htmlFor="confirm-password">Подтвердите новый пароль</label>
+              <input
+                id="confirm-password"
+                type="password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </div>
+
+            {error && <div className="auth-error">{error}</div>}
+            {success && <div className="auth-success">{success}</div>}
+
+            <button type="submit" className="btn btn-primary auth-submit">
+              Изменить пароль
+            </button>
+          </form>
+        </div>
+      </div>
+    </AppLayout>
+  )
+}
+
+function MedicationsPage() {
+  const [events, setEvents] = useState(() => loadEventsFromStorage())
+
+  // Группируем события по названию лекарства
+  const medicationsMap = useMemo(() => {
+    const map = new Map()
+    
+    events.forEach((event) => {
+      const key = event.name
+      if (!map.has(key)) {
+        map.set(key, {
+          name: event.name,
+          events: [],
+          meta: event.meta || {},
+        })
+      }
+      map.get(key).events.push(event)
+    })
+    
+    return map
+  }, [events])
+
+  const medications = Array.from(medicationsMap.values())
+
+  const handleExportPDF = () => {
+    import('jspdf').then(({ jsPDF }) => {
+      import('jspdf-autotable').then(({ default: autoTable }) => {
+        const doc = new jsPDF('l', 'mm', 'a4') // landscape orientation
+        
+        // Функция для правильной обработки кириллицы
+        // jsPDF 3.x поддерживает UTF-8, но нужно правильно обрабатывать текст
+        const processText = (text) => {
+          if (!text || text === '-') return '-'
+          // Убеждаемся, что текст - это строка и правильно закодирован
+          const str = String(text)
+          // Удаляем невидимые символы и нормализуем
+          return str.normalize('NFKC').trim()
+        }
+        
+        // Заголовок
+        doc.setFontSize(16)
+        doc.text(processText('Список лекарств'), 14, 20, { encoding: 'UTF8' })
+        doc.setFontSize(10)
+        const dateStr = new Date().toLocaleDateString('ru-RU')
+        doc.text(processText(`Сгенерировано: ${dateStr}`), 14, 28, { encoding: 'UTF8' })
+        
+        if (medications.length === 0) {
+          doc.setFontSize(12)
+          doc.text(processText('Лекарства не добавлены'), 14, 40, { encoding: 'UTF8' })
+          doc.save('список-лекарств.pdf')
+          return
+        }
+        
+        // Подготовка данных для таблицы
+        const tableData = medications.map((med, index) => {
+          const meta = med.events[0]?.meta || {}
+          const times = [...new Set(med.events.map(e => e.time).filter(Boolean))]
+          
+          const recurrenceText = 
+            meta.recurrence === 'daily' ? 'Каждый день' :
+            meta.recurrence === 'every_other_day' ? 'Через день' :
+            'Один раз'
+          
+          return [
+            String(index + 1),
+            processText(med.name),
+            processText(meta.type),
+            processText(meta.dosage),
+            processText(meta.intake),
+            processText(times.join(', ')),
+            processText(recurrenceText),
+            processText(meta.dateStart),
+            processText(meta.dateEnd)
+          ]
+        })
+        
+        // Заголовки таблицы
+        const tableHead = [
+          ['№', 'Название', 'Вид', 'Дозировка', 'Приём', 'Время', 'Повтор', 'Начало', 'Окончание']
+        ]
+        
+        // Создание таблицы с правильной обработкой кириллицы
+        autoTable(doc, {
+          head: tableHead,
+          body: tableData,
+          startY: 35,
+          theme: 'grid',
+          styles: {
+            fontSize: 8,
+            cellPadding: 2,
+            font: 'helvetica',
+            overflow: 'linebreak',
+            cellWidth: 'wrap',
+            halign: 'left',
+            valign: 'middle',
+          },
+          headStyles: {
+            fillColor: [41, 97, 255],
+            textColor: 255,
+            fontSize: 9,
+            fontStyle: 'bold',
+            font: 'helvetica',
+            halign: 'center',
+          },
+          alternateRowStyles: {
+            fillColor: [245, 245, 245],
+          },
+          margin: { left: 10, right: 10 },
+          columnStyles: {
+            0: { cellWidth: 15, halign: 'center' },
+            1: { cellWidth: 40 },
+            2: { cellWidth: 30 },
+            3: { cellWidth: 30 },
+            4: { cellWidth: 30 },
+            5: { cellWidth: 35 },
+            6: { cellWidth: 35 },
+            7: { cellWidth: 35 },
+            8: { cellWidth: 35 },
+          },
+          didParseCell: function (data) {
+            // Правильная обработка текста в ячейках с поддержкой кириллицы
+            if (data.cell && data.cell.text !== undefined) {
+              data.cell.text = processText(data.cell.text)
+            }
+          },
+          didDrawCell: function (data) {
+            // Дополнительная обработка при отрисовке ячеек
+            if (data.cell && data.cell.text) {
+              // Убеждаемся, что текст правильно обработан
+              const text = String(data.cell.text)
+              if (text && text.length > 0) {
+                // jsPDF 3.x должен правильно обработать UTF-8
+                data.cell.text = text
+              }
+            }
+          },
+        })
+        
+        doc.save('список-лекарств.pdf')
+      })
+    }).catch((error) => {
+      console.error('Ошибка при экспорте PDF:', error)
+      alert('Ошибка при создании PDF файла: ' + error.message)
+    })
+  }
+
+  return (
+    <AppLayout>
+      <div className="medications-page">
+        <div className="medications-header">
+          <h2 className="medications-title">Список лекарств</h2>
+          <button 
+            className="btn btn-primary"
+            onClick={handleExportPDF}
+            disabled={medications.length === 0}
+          >
+            Экспорт в PDF
+          </button>
+        </div>
+
+        {medications.length === 0 ? (
+          <div className="medications-empty">
+            <p>Лекарства не добавлены</p>
+            <Link to="/calendar" className="btn btn-secondary">
+              Добавить лекарство
+            </Link>
+          </div>
+        ) : (
+          <div className="medications-list">
+            {medications.map((med, index) => {
+              const meta = med.events[0]?.meta || {}
+              const times = [...new Set(med.events.map(e => e.time).filter(Boolean))]
+              
+              return (
+                <div key={index} className="medication-card">
+                  <h3 className="medication-name">{med.name}</h3>
+                  
+                  <div className="medication-details">
+                    {meta.type && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Вид:</span>
+                        <span className="medication-value">{meta.type}</span>
+                      </div>
+                    )}
+                    
+                    {meta.dosage && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Дозировка:</span>
+                        <span className="medication-value">{meta.dosage}</span>
+                      </div>
+                    )}
+                    
+                    {meta.intake && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Приём:</span>
+                        <span className="medication-value">{meta.intake}</span>
+                      </div>
+                    )}
+                    
+                    {meta.reminder && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Напоминание:</span>
+                        <span className="medication-value">{meta.reminder}</span>
+                      </div>
+                    )}
+                    
+                    {times.length > 0 && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Время приёма:</span>
+                        <span className="medication-value">{times.join(', ')}</span>
+                      </div>
+                    )}
+                    
+                    {meta.dateStart && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Начало курса:</span>
+                        <span className="medication-value">{meta.dateStart}</span>
+                      </div>
+                    )}
+                    
+                    {meta.dateEnd && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Окончание курса:</span>
+                        <span className="medication-value">{meta.dateEnd}</span>
+                      </div>
+                    )}
+                    
+                    {meta.recurrence && (
+                      <div className="medication-detail">
+                        <span className="medication-label">Повтор:</span>
+                        <span className="medication-value">
+                          {meta.recurrence === 'daily' ? 'Каждый день' :
+                           meta.recurrence === 'every_other_day' ? 'Через день' :
+                           'Один раз'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </AppLayout>
   )
@@ -801,10 +1634,18 @@ function App() {
           }
         />
         <Route
-          path="/family"
+          path="/settings"
           element={
             <ProtectedRoute>
-              <FamilyPage />
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/medications"
+          element={
+            <ProtectedRoute>
+              <MedicationsPage />
             </ProtectedRoute>
           }
         />

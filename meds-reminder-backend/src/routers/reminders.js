@@ -1,4 +1,6 @@
 const express = require('express');
+const { sendMedicationReminderEmail } = require('../services/emailService');
+const { setRemindersStore } = require('../services/schedulerService');
 
 const router = express.Router();
 
@@ -44,6 +46,8 @@ function validateReminderPayload(body) {
  * Получить список всех напоминаний.
  */
 router.get('/', (req, res) => {
+  // Обновляем хранилище для планировщика
+  setRemindersStore(reminders);
   res.json(reminders);
 });
 
@@ -91,11 +95,17 @@ router.post('/', (req, res) => {
     reminder: reminder || null,
     daysPattern: daysPattern || null,
     dateEnd: dateEnd || null,
+    status: 'pending', // pending, taken, missed
+    userEmail: req.body.userEmail || null, // Email пользователя для автоматических уведомлений
+    lastNotificationDate: null, // Дата последней отправки уведомления
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
 
   reminders.push(newReminder);
+  
+  // Обновляем хранилище для планировщика
+  setRemindersStore(reminders);
 
   res.status(201).json(newReminder);
 });
@@ -123,7 +133,7 @@ router.put('/:id', (req, res) => {
     return res.status(400).json({ errors });
   }
 
-  const { name, date, time, type, dosage, intake, reminder, daysPattern, dateEnd } = req.body;
+  const { name, date, time, type, dosage, intake, reminder, daysPattern, dateEnd, userEmail } = req.body;
 
   const updated = {
     ...reminders[index],
@@ -136,10 +146,14 @@ router.put('/:id', (req, res) => {
     reminder: reminder || null,
     daysPattern: daysPattern || null,
     dateEnd: dateEnd || null,
+    userEmail: userEmail !== undefined ? userEmail : reminders[index].userEmail, // Сохраняем email при обновлении
     updatedAt: new Date().toISOString(),
   };
 
   reminders[index] = updated;
+  
+  // Обновляем хранилище для планировщика
+  setRemindersStore(reminders);
 
   res.json(updated);
 });
@@ -164,11 +178,88 @@ router.delete('/:id', (req, res) => {
   const deleted = reminders[index];
 
   reminders = reminders.filter((item) => item.id !== id);
+  
+  // Обновляем хранилище для планировщика
+  setRemindersStore(reminders);
 
   res.json({
     message: 'Напоминание удалено',
     deleted,
   });
+});
+
+/**
+ * PATCH /api/reminders/:id/status
+ * Обновить статус напоминания (pending, taken, missed)
+ */
+router.patch('/:id/status', (req, res) => {
+  const id = Number(req.params.id);
+
+  if (Number.isNaN(id)) {
+    return res.status(400).json({ error: 'id должен быть числом' });
+  }
+
+  const { status } = req.body;
+
+  if (!status || !['pending', 'taken', 'missed'].includes(status)) {
+    return res.status(400).json({ error: 'Статус должен быть: pending, taken или missed' });
+  }
+
+  const index = reminders.findIndex((item) => item.id === id);
+
+  if (index === -1) {
+    return res.status(404).json({ error: 'Напоминание не найдено' });
+  }
+
+  reminders[index] = {
+    ...reminders[index],
+    status,
+    updatedAt: new Date().toISOString(),
+  };
+  
+  // Обновляем хранилище для планировщика
+  setRemindersStore(reminders);
+
+  res.json(reminders[index]);
+});
+
+/**
+ * POST /api/reminders/send-email
+ * Отправить email уведомление о приёме лекарства
+ */
+router.post('/send-email', async (req, res) => {
+  try {
+    const { reminderId, email } = req.body;
+
+    if (!reminderId || !email) {
+      return res.status(400).json({ error: 'reminderId и email обязательны' });
+    }
+
+    const reminder = reminders.find((item) => item.id === Number(reminderId));
+
+    if (!reminder) {
+      return res.status(404).json({ error: 'Напоминание не найдено' });
+    }
+
+    // Проверка формата email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return res.status(400).json({ error: 'Некорректный формат email' });
+    }
+
+    await sendMedicationReminderEmail(email, reminder);
+
+    res.json({
+      success: true,
+      message: 'Email уведомление отправлено',
+    });
+  } catch (error) {
+    console.error('Ошибка отправки email:', error);
+    res.status(500).json({
+      error: 'Ошибка при отправке email уведомления',
+      details: error.message,
+    });
+  }
 });
 
 module.exports = router;

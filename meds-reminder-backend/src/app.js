@@ -4,6 +4,7 @@ const morgan = require('morgan');
 
 const healthRouter = require('./routers/health');
 const remindersRouter = require('./routers/reminders');
+const { startScheduler, setRemindersStore } = require('./services/schedulerService');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,6 +27,9 @@ app.use('/health', healthRouter);
 // CRUD по напоминаниям
 app.use('/api/reminders', remindersRouter);
 
+// Экспортируем функцию для обновления хранилища напоминаний
+app.set('updateRemindersStore', setRemindersStore);
+
 // 404
 app.use((req, res, next) => {
   res.status(404).json({
@@ -46,4 +50,7 @@ app.use((err, req, res, next) => {
 // Запуск сервера
 app.listen(PORT, () => {
   console.log(`Server is listening on http://localhost:${PORT}`);
+  
+  // Запускаем планировщик уведомлений
+  startScheduler();
 });
